@@ -1,0 +1,78 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --bg-workspace: #F8FAFC;
+    --bg-surface: #FFFFFF;
+    --text-primary: #1E293B;
+    --text-secondary: #475569;
+    --border-hairline: #E2E8F0;
+    --accent-brand: #2563EB;
+    --accent-safe: #059669;
+    --accent-threat: #E11D48;
+    --accent-warn: #D97706;
+  }
+
+  html,
+  body {
+    background-color: #F8FAFC;
+    color: #1E293B;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+}
+
+@layer utilities {
+  .bg-dot-grid {
+    background-color: #F8FAFC;
+    background-image: radial-gradient(#CBD5E1 1px, transparent 1px);
+    background-size: 20px 20px;
+  }
+
+  .bg-dot-grid-white {
+    background-color: #FFFFFF;
+    background-image: radial-gradient(#E2E8F0 1px, transparent 1px);
+    background-size: 22px 22px;
+  }
+}
+
+@layer components {
+  .enterprise-card {
+    @apply bg-[#FFFFFF] border border-[#E2E8F0] rounded-2xl p-6 shadow-[0_2px_10px_rgba(37,99,235,0.04)] transition-shadow;
+  }
+
+  .enterprise-card-brand {
+    @apply bg-[#FFFFFF] border border-[#E2E8F0] border-t-2 border-t-[#2563EB] rounded-2xl p-6 shadow-[0_2px_10px_rgba(37,99,235,0.04)];
+  }
+
+  .enterprise-card-safe {
+    @apply bg-[#FFFFFF] border border-[#E2E8F0] border-t-2 border-t-[#059669] rounded-2xl p-6 shadow-[0_2px_10px_rgba(37,99,235,0.04)];
+  }
+
+  .enterprise-card-threat {
+    @apply bg-[#FFFFFF] border border-[#E2E8F0] border-t-2 border-t-[#E11D48] rounded-2xl p-6 shadow-[0_2px_10px_rgba(37,99,235,0.04)];
+  }
+
+  .enterprise-card-warn {
+    @apply bg-[#FFFFFF] border border-[#E2E8F0] border-t-2 border-t-[#D97706] rounded-2xl p-6 shadow-[0_2px_10px_rgba(37,99,235,0.04)];
+  }
+
+  /* Dimensional Jewel Gradient Squircle Icon Badges */
+  .squircle-blue {
+    @apply w-11 h-11 rounded-2xl flex items-center justify-center bg-gradient-to-br from-blue-600 to-blue-500 text-white shadow-lg shadow-blue-500/25 ring-1 ring-inset ring-white/40 shrink-0;
+  }
+
+  .squircle-safe {
+    @apply w-11 h-11 rounded-2xl flex items-center justify-center bg-gradient-to-br from-emerald-600 to-teal-500 text-white shadow-lg shadow-emerald-500/25 ring-1 ring-inset ring-white/40 shrink-0;
+  }
+
+  .squircle-threat {
+    @apply w-11 h-11 rounded-2xl flex items-center justify-center bg-gradient-to-br from-rose-600 to-pink-500 text-white shadow-lg shadow-rose-500/25 ring-1 ring-inset ring-white/40 shrink-0;
+  }
+
+  .squircle-warn {
+    @apply w-11 h-11 rounded-2xl flex items-center justify-center bg-gradient-to-br from-amber-500 to-orange-500 text-white shadow-lg shadow-amber-500/25 ring-1 ring-inset ring-white/40 shrink-0;
+  }
+}

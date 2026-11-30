@@ -1,0 +1,17 @@
+{
+  "name": "guardrail-ai",
+  "version": "1.0.0",
+  "private": true,
+  "description": "GuardRail AI - Real-Time LLM Prompt Injection Firewall, DLP, & Cyber Forensics Platform",
+  "scripts": {
+    "setup": "node scripts/setup.js",
+    "dev": "concurrently --kill-others-on-fail --names \"API,WEB\" --prefix-colors \"cyan,green\" \"npm run dev:backend\" \"npm run dev:frontend\"",
+    "dev:backend": "node scripts/run-backend.js",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "build": "npm --prefix frontend run build",
+    "start": "concurrently --names \"API,WEB\" --prefix-colors \"cyan,green\" \"npm run dev:backend\" \"npm --prefix frontend run start\""
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}
