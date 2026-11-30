@@ -23,7 +23,7 @@ export function SplashIntro() {
           transition={{ duration: 0.45, ease: "easeInOut" }}
           className="bg-dot-grid-white fixed inset-0 z-50 flex flex-col items-center justify-center px-6"
         >
-          <div className="relative flex flex-col items-center">
+          <div className="relative flex scale-90 flex-col items-center sm:scale-100">
             {/* Ambient Royal Blue & Emerald Radial Glow */}
             <div
               className="pointer-events-none absolute -top-12 h-56 w-56 rounded-full opacity-75 blur-2xl"

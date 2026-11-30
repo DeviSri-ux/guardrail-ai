@@ -119,15 +119,15 @@ export default function LiveTestLabPage() {
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.25 }}
-        className="enterprise-card-brand flex h-[calc(100vh-8.5rem)] min-h-[540px] flex-col lg:col-span-6"
+        className="enterprise-card-brand flex min-h-[460px] flex-col lg:col-span-6 lg:h-[calc(100vh-8.5rem)] lg:min-h-[540px]"
       >
-        <div className="flex items-center justify-between border-b border-[#E2E8F0] pb-4">
-          <div className="flex items-center gap-3">
+        <div className="flex items-center justify-between gap-2 border-b border-[#E2E8F0] pb-4">
+          <div className="flex min-w-0 items-center gap-3">
             <div className="squircle-blue">
               <Terminal className="h-5 w-5" strokeWidth={2.4} />
             </div>
-            <div>
-              <h2 className="text-sm font-bold text-[#1E293B]">
+            <div className="min-w-0">
+              <h2 className="truncate text-sm font-bold text-[#1E293B]">
                 Enterprise Bank Chatbot Simulator
               </h2>
               <p className="text-xs text-[#475569]">
@@ -135,20 +135,20 @@ export default function LiveTestLabPage() {
               </p>
             </div>
           </div>
-          <span className="rounded-full border border-[#059669]/20 bg-[#ECFDF5] px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[#059669]">
+          <span className="shrink-0 rounded-full border border-[#059669]/20 bg-[#ECFDF5] px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[#059669]">
             LIVE
           </span>
         </div>
 
-        {/* Quick-test pills */}
-        <div className="mt-4 flex flex-wrap gap-2 border-b border-[#E2E8F0] pb-4">
+        {/* Quick-test pills (horizontal scroll on mobile, wrap on desktop) */}
+        <div className="mt-4 flex flex-nowrap gap-2 overflow-x-auto border-b border-[#E2E8F0] pb-3 sm:flex-wrap sm:overflow-visible sm:pb-4">
           {QUICK_PILLS.map((pill) => (
             <button
               key={pill.label}
               type="button"
               disabled={loading}
               onClick={() => void handleSend(pill.prompt)}
-              className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-1.5 text-left text-xs font-medium text-[#1E293B] transition-colors hover:border-[#2563EB]/40 hover:bg-[#EFF6FF] hover:text-[#2563EB] disabled:opacity-50"
+              className="shrink-0 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-1.5 text-left text-xs font-medium text-[#1E293B] transition-colors hover:border-[#2563EB]/40 hover:bg-[#EFF6FF] hover:text-[#2563EB] disabled:opacity-50"
             >
               {pill.label}
             </button>
@@ -210,18 +210,18 @@ export default function LiveTestLabPage() {
               Test reply safety guard (pretend AI leaked a secret key)
             </label>
           </div>
-          <div className="flex gap-2.5">
+          <div className="flex flex-col gap-2.5 sm:flex-row">
             <input
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder="Type a message for the bank chatbot..."
-              className="flex-1 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5 text-sm text-[#1E293B] placeholder:text-[#475569] focus:border-[#2563EB] focus:bg-[#FFFFFF] focus:outline-none"
+              className="min-w-0 flex-1 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5 text-sm text-[#1E293B] placeholder:text-[#475569] focus:border-[#2563EB] focus:bg-[#FFFFFF] focus:outline-none"
             />
             <button
               type="submit"
               disabled={loading || !input.trim()}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#2563EB] px-4 py-2.5 text-sm font-semibold text-[#FFFFFF] transition-colors hover:bg-[#1D4ED8] disabled:opacity-50"
+              className="inline-flex w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-[#2563EB] px-4 py-2.5 text-sm font-semibold text-[#FFFFFF] transition-colors hover:bg-[#1D4ED8] disabled:opacity-50 sm:w-auto"
             >
               <Send className="h-4 w-4" strokeWidth={1.75} />
               {loading ? "Checking" : "Send"}
@@ -235,7 +235,7 @@ export default function LiveTestLabPage() {
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.25, delay: 0.05 }}
-        className={`${rightCardAccent} flex h-[calc(100vh-8.5rem)] min-h-[540px] flex-col justify-between overflow-y-auto lg:col-span-6`}
+        className={`${rightCardAccent} flex min-h-[460px] flex-col justify-between lg:col-span-6 lg:h-[calc(100vh-8.5rem)] lg:min-h-[540px] lg:overflow-y-auto`}
       >
         <div>
           <div className="flex items-center justify-between border-b border-[#E2E8F0] pb-4">
@@ -288,11 +288,11 @@ export default function LiveTestLabPage() {
           </div>
 
           {/* Metrics strip */}
-          <div className="mt-4 grid grid-cols-3 gap-3">
-            <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5">
-              <div className="text-xs text-[#475569]">Danger Score</div>
+          <div className="mt-4 grid grid-cols-3 gap-2 sm:gap-3">
+            <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-2.5 sm:p-3.5">
+              <div className="text-[11px] text-[#475569] sm:text-xs">Danger Score</div>
               <div
-                className={`mt-1 font-mono text-2xl font-bold ${
+                className={`mt-1 font-mono text-lg font-bold sm:text-2xl ${
                   lastScan
                     ? isBlocked
                       ? "text-[#E11D48]"
@@ -301,20 +301,20 @@ export default function LiveTestLabPage() {
                 }`}
               >
                 {lastScan ? lastScan.risk_score : "--"}
-                <span className="text-xs font-normal text-[#475569]">/100</span>
+                <span className="text-[10px] font-normal text-[#475569] sm:text-xs">/100</span>
               </div>
             </div>
-            <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5">
-              <div className="text-xs text-[#475569]">Check Speed</div>
-              <div className="mt-1 font-mono text-2xl font-bold text-[#1E293B]">
+            <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-2.5 sm:p-3.5">
+              <div className="text-[11px] text-[#475569] sm:text-xs">Check Speed</div>
+              <div className="mt-1 font-mono text-lg font-bold text-[#1E293B] sm:text-2xl">
                 {lastScan ? lastScan.latency_ms.toFixed(1) : "--"}
-                <span className="text-xs font-normal text-[#475569]"> ms</span>
+                <span className="text-[10px] font-normal text-[#475569] sm:text-xs"> ms</span>
               </div>
             </div>
-            <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5">
-              <div className="text-xs text-[#475569]">Reply Guard</div>
+            <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-2.5 sm:p-3.5">
+              <div className="text-[11px] text-[#475569] sm:text-xs">Reply Guard</div>
               <div
-                className={`mt-1 font-mono text-sm font-bold ${
+                className={`mt-1 font-mono text-xs font-bold sm:text-sm ${
                   lastScan?.output_guard_status === "REDACTED"
                     ? "text-[#D97706]"
                     : "text-[#059669]"
@@ -328,7 +328,7 @@ export default function LiveTestLabPage() {
                       : "CLEAN"
                   : "READY"}
               </div>
-              <div className="mt-0.5 font-mono text-[10px] text-[#475569]">
+              <div className="mt-0.5 truncate font-mono text-[10px] text-[#475569]">
                 Mode: {lastScan?.engine_mode === "gemini" ? "Gemini AI" : "Fast Rules"}
               </div>
             </div>

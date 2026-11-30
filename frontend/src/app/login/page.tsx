@@ -81,7 +81,7 @@ function LoginCard() {
   }
 
   return (
-    <div className="bg-dot-grid flex min-h-screen flex-col items-center justify-center px-6 py-12">
+    <div className="bg-dot-grid flex min-h-screen flex-col items-center justify-center px-4 py-8 sm:px-6 sm:py-12">
       <div className="mb-6 w-full max-w-md">
         <Link
           href="/"

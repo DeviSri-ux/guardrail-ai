@@ -21,24 +21,28 @@ const NAV_ITEMS = [
   {
     href: "/dashboard",
     label: "Live Test Lab",
+    shortLabel: "Lab",
     icon: Terminal,
     inactiveBadge: "bg-[#EFF6FF] text-[#2563EB]",
   },
   {
     href: "/dashboard/analytics",
     label: "Threat Center",
+    shortLabel: "Threats",
     icon: BarChart3,
     inactiveBadge: "bg-[#ECFDF5] text-[#059669]",
   },
   {
     href: "/dashboard/forensics",
     label: "Attack Forensics",
+    shortLabel: "Forensics",
     icon: Fingerprint,
     inactiveBadge: "bg-[#FFFBEB] text-[#D97706]",
   },
   {
     href: "/dashboard/rules",
     label: "Defense Rules",
+    shortLabel: "Rules",
     icon: Shield,
     inactiveBadge: "bg-[#FFF1F2] text-[#E11D48]",
   },
@@ -156,7 +160,7 @@ export default function DashboardLayout({
 
   if (!authorized) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#F8FAFC] text-[#1E293B]">
+      <div className="flex min-h-screen items-center justify-center bg-[#F8FAFC] px-4 text-[#1E293B]">
         <div className="rounded-2xl border border-[#E2E8F0] bg-[#FFFFFF] px-6 py-4 font-mono text-xs font-medium text-[#475569] shadow-[0_2px_10px_rgba(37,99,235,0.04)]">
           Verifying security session...
         </div>
@@ -165,13 +169,13 @@ export default function DashboardLayout({
   }
 
   return (
-    <div className="flex min-h-screen bg-[#F8FAFC] text-[#1E293B]">
-      {/* Collapsible Left Sidebar (240px expanded <-> 76px collapsed) */}
+    <div className="flex min-h-screen max-w-full overflow-x-hidden bg-[#F8FAFC] text-[#1E293B]">
+      {/* Desktop / Tablet Collapsible Left Sidebar (hidden on < 768px) */}
       <motion.aside
         initial={false}
         animate={{ width: collapsed ? 76 : 240 }}
         transition={{ duration: 0.22, ease: "easeInOut" }}
-        className="sticky top-0 z-30 flex h-screen shrink-0 flex-col border-r border-[#E2E8F0] bg-[#FFFFFF]"
+        className="sticky top-0 z-30 hidden h-screen shrink-0 flex-col border-r border-[#E2E8F0] bg-[#FFFFFF] md:flex"
       >
         <div
           className={`flex h-16 items-center border-b border-[#E2E8F0] ${
@@ -216,7 +220,6 @@ export default function DashboardLayout({
 
             return (
               <div key={item.href} className="group relative flex items-center">
-                {/* Left-edge vertical active indicator bar */}
                 {isActive && (
                   <motion.span
                     layoutId="sidebar-active-indicator"
@@ -272,7 +275,6 @@ export default function DashboardLayout({
                   </motion.div>
                 </Link>
 
-                {/* Crisp high-contrast floating tooltip in collapsed mode */}
                 {collapsed && (
                   <div className="pointer-events-none absolute left-full z-50 ml-3 hidden whitespace-nowrap rounded-xl bg-[#1E293B] px-3 py-1.5 text-xs font-semibold text-[#FFFFFF] shadow-lg shadow-slate-900/20 group-hover:block">
                     {item.label}
@@ -318,21 +320,40 @@ export default function DashboardLayout({
         </div>
       </motion.aside>
 
-      {/* Main Content Workspace (Clean distraction-free solid #F8FAFC) */}
+      {/* Main Content Workspace */}
       <div className="flex min-w-0 flex-1 flex-col bg-[#F8FAFC]">
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-[#E2E8F0] bg-[#FFFFFF]/95 px-6 backdrop-blur">
+        {/* Mobile Top Header (< 768px) */}
+        <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-slate-200 bg-white/95 px-4 backdrop-blur md:hidden">
+          <Link href="/" className="focus:outline-none">
+            <GuardRailLogo animate={false} />
+          </Link>
+          <div className="flex items-center gap-2">
+            <span className="rounded-full border border-[#059669]/20 bg-[#ECFDF5] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#059669]">
+              LIVE
+            </span>
+            <button
+              type="button"
+              onClick={() => void handleSignOut()}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1.5 text-xs font-semibold text-[#475569] hover:border-[#E11D48]/30 hover:bg-[#FFF1F2] hover:text-[#E11D48]"
+            >
+              <LogOut className="h-3.5 w-3.5" strokeWidth={2.2} />
+              Sign Out
+            </button>
+          </div>
+        </header>
+
+        {/* Desktop / Tablet Top Header (>= 768px) */}
+        <header className="sticky top-0 z-20 hidden h-16 items-center justify-between border-b border-[#E2E8F0] bg-[#FFFFFF]/95 px-6 backdrop-blur md:flex">
           <div className="flex items-center gap-3">
             <div>
-              <h1 className="font-display text-base font-bold text-[#1E293B] sm:text-lg">
+              <h1 className="font-display text-lg font-bold text-[#1E293B]">
                 {headerInfo.title}
               </h1>
-              <p className="hidden text-xs text-[#475569] sm:block">
-                {headerInfo.subtitle}
-              </p>
+              <p className="text-xs text-[#475569]">{headerInfo.subtitle}</p>
             </div>
           </div>
           <div className="flex items-center gap-3">
-            <span className="hidden rounded-full border border-[#059669]/20 bg-[#ECFDF5] px-3 py-1 font-mono text-[11px] font-semibold text-[#059669] sm:inline-flex sm:items-center sm:gap-1.5">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#059669]/20 bg-[#ECFDF5] px-3 py-1 font-mono text-[11px] font-semibold text-[#059669]">
               <span className="h-1.5 w-1.5 rounded-full bg-[#059669]" />
               Protected
             </span>
@@ -342,8 +363,55 @@ export default function DashboardLayout({
           </div>
         </header>
 
-        <main className="flex-1 p-6">{children}</main>
+        {/* Mobile Section Sub-header strip */}
+        <div className="border-b border-[#E2E8F0] bg-white/70 px-4 py-2.5 md:hidden">
+          <h1 className="font-display text-base font-bold text-[#1E293B]">
+            {headerInfo.title}
+          </h1>
+          <p className="text-xs text-[#475569]">{headerInfo.subtitle}</p>
+        </div>
+
+        <main className="min-w-0 flex-1 p-4 pb-24 sm:p-6 md:pb-8">{children}</main>
       </div>
+
+      {/* Fixed Mobile Bottom Navigation Dock (< 768px) */}
+      <nav
+        aria-label="Mobile Navigation"
+        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-slate-200 bg-white/95 py-1.5 backdrop-blur md:hidden"
+      >
+        {NAV_ITEMS.map((item) => {
+          const Icon = item.icon;
+          const isActive =
+            item.href === "/dashboard"
+              ? pathname === "/dashboard"
+              : pathname.startsWith(item.href);
+
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              className="flex flex-col items-center justify-center gap-1 px-1 py-1 focus:outline-none"
+            >
+              <span
+                className={`flex h-8 w-12 items-center justify-center rounded-xl transition-colors ${
+                  isActive
+                    ? "bg-gradient-to-br from-blue-600 to-blue-500 text-white shadow-md shadow-blue-600/25"
+                    : "text-[#475569]"
+                }`}
+              >
+                <Icon className="h-4 w-4" strokeWidth={2.3} />
+              </span>
+              <span
+                className={`text-[11px] font-semibold leading-none ${
+                  isActive ? "text-[#2563EB]" : "text-[#475569]"
+                }`}
+              >
+                {item.shortLabel}
+              </span>
+            </Link>
+          );
+        })}
+      </nav>
     </div>
   );
 }

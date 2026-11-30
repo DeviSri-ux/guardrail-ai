@@ -182,7 +182,7 @@ function ForensicsWorkspace() {
   return (
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
       {/* Master List: Blocked Threat Events */}
-      <aside className="enterprise-card-warn flex max-h-[calc(100vh-8.5rem)] flex-col lg:col-span-4">
+      <aside className="enterprise-card-warn flex max-h-72 flex-col lg:col-span-4 lg:max-h-[calc(100vh-8.5rem)]">
         <div className="flex items-center gap-3 border-b border-[#E2E8F0] pb-4">
           <div className="squircle-warn">
             <Fingerprint className="h-5 w-5" strokeWidth={2.4} />

@@ -172,8 +172,8 @@ export function MiniFirewallSimulator() {
       </div>
 
       {/* Preset attack/safe pills */}
-      <div className="mt-4 flex flex-wrap items-center gap-2">
-        <span className="text-xs font-semibold text-[#475569]">Quick Examples:</span>
+      <div className="mt-4 flex flex-nowrap items-center gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
+        <span className="shrink-0 text-xs font-semibold text-[#475569]">Quick Examples:</span>
         {PRESETS.map((preset) => {
           const active = prompt === preset.prompt;
           return (
@@ -181,7 +181,7 @@ export function MiniFirewallSimulator() {
               key={preset.id}
               type="button"
               onClick={() => handlePreset(preset)}
-              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors ${
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors ${
                 active
                   ? "border-[#2563EB] bg-[#2563EB] text-[#FFFFFF]"
                   : "border-[#E2E8F0] bg-[#FFFFFF] text-[#1E293B] hover:border-[#2563EB]/40 hover:bg-[#EFF6FF]/50"

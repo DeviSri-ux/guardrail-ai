@@ -51,11 +51,11 @@ export default function LandingPage() {
 
       {/* Top Navbar */}
       <header className="sticky top-0 z-30 border-b border-[#E2E8F0] bg-[#FFFFFF]/95 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-6">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
           <Link href="/" className="focus:outline-none">
             <GuardRailLogo animate={false} />
           </Link>
-          <nav className="flex items-center gap-6">
+          <nav className="flex items-center gap-4 sm:gap-6">
             <a
               href="#architecture"
               className="hidden text-sm font-medium text-[#475569] transition-colors hover:text-[#2563EB] sm:inline-block"
@@ -70,7 +70,7 @@ export default function LandingPage() {
             </a>
             <Link
               href="/login"
-              className="inline-flex items-center gap-2 rounded-xl bg-[#2563EB] px-4 py-2 text-sm font-semibold text-[#FFFFFF] shadow-xs transition-colors hover:bg-[#1D4ED8]"
+              className="inline-flex items-center gap-2 rounded-xl bg-[#2563EB] px-3.5 py-2 text-xs font-semibold text-[#FFFFFF] shadow-xs transition-colors hover:bg-[#1D4ED8] sm:px-4 sm:text-sm"
             >
               <Lock className="h-3.5 w-3.5" strokeWidth={1.75} />
               Sign In
@@ -79,33 +79,33 @@ export default function LandingPage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-6 pb-20 pt-12">
+      <main className="mx-auto max-w-6xl px-4 pb-20 pt-8 sm:px-6 sm:pt-12">
         {/* 2-Column Split Hero Section */}
         <section className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12">
           {/* Left Column: Headline, 1-line Value Prop, Royal Blue CTAs */}
-          <div className="lg:col-span-6">
-            <div className="inline-flex items-center gap-2 rounded-full border border-[#2563EB]/20 bg-[#EFF6FF] px-3.5 py-1 text-xs font-semibold text-[#2563EB]">
-              <span className="h-2 w-2 rounded-full bg-[#059669]" />
+          <div className="min-w-0 lg:col-span-6">
+            <div className="inline-flex items-center gap-2 rounded-full border border-[#2563EB]/20 bg-[#EFF6FF] px-3 py-1 text-[11px] font-semibold text-[#2563EB] sm:px-3.5 sm:text-xs">
+              <span className="h-2 w-2 shrink-0 rounded-full bg-[#059669]" />
               Enterprise AI Firewall &amp; Cyber Forensics
             </div>
-            <h1 className="mt-5 font-display text-3xl font-bold tracking-tight text-[#1E293B] sm:text-5xl sm:leading-[1.12]">
+            <h1 className="mt-4 font-display text-3xl font-bold tracking-tight text-[#1E293B] sm:mt-5 sm:text-5xl sm:leading-[1.12]">
               Stop Prompt Injections &amp; Data Leaks Before They Reach Your AI
             </h1>
-            <p className="mt-4 text-base leading-relaxed text-[#475569]">
+            <p className="mt-4 text-sm leading-relaxed text-[#475569] sm:text-base">
               GuardRail AI protects banking and company chatbots by blocking hacking
               attempts and hiding sensitive customer data in real time.
             </p>
-            <div className="mt-7 flex flex-wrap items-center gap-3.5">
+            <div className="mt-6 flex flex-col gap-3 sm:mt-7 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3.5">
               <Link
                 href="/login"
-                className="inline-flex items-center gap-2 rounded-xl bg-[#2563EB] px-5 py-3 text-sm font-semibold text-[#FFFFFF] shadow-xs transition-colors hover:bg-[#1D4ED8]"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#2563EB] px-5 py-3 text-sm font-semibold text-[#FFFFFF] shadow-xs transition-colors hover:bg-[#1D4ED8] sm:w-auto"
               >
                 Try Live Demo
                 <ArrowRight className="h-4 w-4" strokeWidth={1.75} />
               </Link>
               <a
                 href="#sandbox"
-                className="inline-flex items-center gap-2 rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] px-5 py-3 text-sm font-semibold text-[#1E293B] shadow-xs transition-colors hover:border-[#2563EB]/40 hover:bg-[#EFF6FF]/40"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] px-5 py-3 text-sm font-semibold text-[#1E293B] shadow-xs transition-colors hover:border-[#2563EB]/40 hover:bg-[#EFF6FF]/40 sm:w-auto"
               >
                 Test Sandbox
               </a>
@@ -113,7 +113,7 @@ export default function LandingPage() {
           </div>
 
           {/* Right Column: Visual Architecture Flow Card */}
-          <div className="lg:col-span-6">
+          <div className="min-w-0 lg:col-span-6">
             <HeroFlowDiagram />
           </div>
         </section>

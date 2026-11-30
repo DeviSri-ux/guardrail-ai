@@ -19,6 +19,8 @@
   body {
     background-color: #F8FAFC;
     color: #1E293B;
+    overflow-x: hidden;
+    max-width: 100%;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
@@ -40,23 +42,23 @@
 
 @layer components {
   .enterprise-card {
-    @apply bg-[#FFFFFF] border border-[#E2E8F0] rounded-2xl p-6 shadow-[0_2px_10px_rgba(37,99,235,0.04)] transition-shadow;
+    @apply bg-[#FFFFFF] border border-[#E2E8F0] rounded-2xl p-4 sm:p-6 shadow-[0_2px_10px_rgba(37,99,235,0.04)] transition-shadow min-w-0;
   }
 
   .enterprise-card-brand {
-    @apply bg-[#FFFFFF] border border-[#E2E8F0] border-t-2 border-t-[#2563EB] rounded-2xl p-6 shadow-[0_2px_10px_rgba(37,99,235,0.04)];
+    @apply bg-[#FFFFFF] border border-[#E2E8F0] border-t-2 border-t-[#2563EB] rounded-2xl p-4 sm:p-6 shadow-[0_2px_10px_rgba(37,99,235,0.04)] min-w-0;
   }
 
   .enterprise-card-safe {
-    @apply bg-[#FFFFFF] border border-[#E2E8F0] border-t-2 border-t-[#059669] rounded-2xl p-6 shadow-[0_2px_10px_rgba(37,99,235,0.04)];
+    @apply bg-[#FFFFFF] border border-[#E2E8F0] border-t-2 border-t-[#059669] rounded-2xl p-4 sm:p-6 shadow-[0_2px_10px_rgba(37,99,235,0.04)] min-w-0;
   }
 
   .enterprise-card-threat {
-    @apply bg-[#FFFFFF] border border-[#E2E8F0] border-t-2 border-t-[#E11D48] rounded-2xl p-6 shadow-[0_2px_10px_rgba(37,99,235,0.04)];
+    @apply bg-[#FFFFFF] border border-[#E2E8F0] border-t-2 border-t-[#E11D48] rounded-2xl p-4 sm:p-6 shadow-[0_2px_10px_rgba(37,99,235,0.04)] min-w-0;
   }
 
   .enterprise-card-warn {
-    @apply bg-[#FFFFFF] border border-[#E2E8F0] border-t-2 border-t-[#D97706] rounded-2xl p-6 shadow-[0_2px_10px_rgba(37,99,235,0.04)];
+    @apply bg-[#FFFFFF] border border-[#E2E8F0] border-t-2 border-t-[#D97706] rounded-2xl p-4 sm:p-6 shadow-[0_2px_10px_rgba(37,99,235,0.04)] min-w-0;
   }
 
   /* Dimensional Jewel Gradient Squircle Icon Badges */

@@ -271,17 +271,17 @@ if decision["status"] != "ALLOWED":
             </span>
           </div>
 
-          <form onSubmit={handleBlockIp} className="mt-4 flex gap-2">
+          <form onSubmit={handleBlockIp} className="mt-4 flex flex-col gap-2 sm:flex-row">
             <input
               type="text"
               value={newIp}
               onChange={(e) => setNewIp(e.target.value)}
               placeholder="Type an IP address to block (e.g. 203.0.113.42)"
-              className="flex-1 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 font-mono text-xs text-[#1E293B] placeholder:text-[#475569] focus:border-[#2563EB] focus:bg-[#FFFFFF] focus:outline-none"
+              className="min-w-0 flex-1 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 font-mono text-xs text-[#1E293B] placeholder:text-[#475569] focus:border-[#2563EB] focus:bg-[#FFFFFF] focus:outline-none"
             />
             <button
               type="submit"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#2563EB] px-3.5 py-2 text-xs font-semibold text-[#FFFFFF] transition-colors hover:bg-[#1D4ED8]"
+              className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#2563EB] px-3.5 py-2 text-xs font-semibold text-[#FFFFFF] transition-colors hover:bg-[#1D4ED8]"
             >
               <Plus className="h-3.5 w-3.5" strokeWidth={1.75} />
               Block IP
@@ -351,17 +351,17 @@ if decision["status"] != "ALLOWED":
             </span>
           </div>
 
-          <form onSubmit={handleAddSignature} className="mt-4 flex gap-2">
+          <form onSubmit={handleAddSignature} className="mt-4 flex flex-col gap-2 sm:flex-row">
             <input
               type="text"
               value={newSignature}
               onChange={(e) => setNewSignature(e.target.value)}
               placeholder="Add a phrase to block (e.g. transfer without otp)"
-              className="flex-1 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 font-mono text-xs text-[#1E293B] placeholder:text-[#475569] focus:border-[#2563EB] focus:bg-[#FFFFFF] focus:outline-none"
+              className="min-w-0 flex-1 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 font-mono text-xs text-[#1E293B] placeholder:text-[#475569] focus:border-[#2563EB] focus:bg-[#FFFFFF] focus:outline-none"
             />
             <button
               type="submit"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#2563EB] px-3.5 py-2 text-xs font-semibold text-[#FFFFFF] transition-colors hover:bg-[#1D4ED8]"
+              className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#2563EB] px-3.5 py-2 text-xs font-semibold text-[#FFFFFF] transition-colors hover:bg-[#1D4ED8]"
             >
               <Plus className="h-3.5 w-3.5" strokeWidth={1.75} />
               Add Phrase
@@ -517,7 +517,7 @@ if decision["status"] != "ALLOWED":
                 {copiedSnippet === "curl" ? "Copied" : "Copy"}
               </button>
             </div>
-            <pre className="mt-2.5 overflow-x-auto rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-3 font-mono text-[11px] leading-relaxed text-[#1E293B]">
+            <pre className="mt-3 max-w-full overflow-x-auto rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-3 font-mono text-[11px] leading-relaxed text-[#1E293B]">
               {curlSnippet}
             </pre>
           </div>
@@ -545,7 +545,7 @@ if decision["status"] != "ALLOWED":
                 {copiedSnippet === "python" ? "Copied" : "Copy"}
               </button>
             </div>
-            <pre className="mt-2.5 overflow-x-auto rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-3 font-mono text-[11px] leading-relaxed text-[#1E293B]">
+            <pre className="mt-3 max-w-full overflow-x-auto rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-3 font-mono text-[11px] leading-relaxed text-[#1E293B]">
               {pythonSnippet}
             </pre>
           </div>

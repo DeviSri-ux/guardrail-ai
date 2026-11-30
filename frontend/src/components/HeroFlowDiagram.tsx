@@ -57,10 +57,10 @@ export function HeroFlowDiagram() {
       </div>
 
       {/* Zero-Text-Clutter Visual Storytelling Canvas */}
-      <div className="relative rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC]/70 p-4">
+      <div className="relative overflow-hidden rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC]/70 p-2.5 sm:p-4">
         <svg
           viewBox="0 0 520 260"
-          className="h-auto w-full select-none"
+          className="h-auto w-full max-w-full select-none"
           fill="none"
           xmlns="http://www.w3.org/2000/svg"
           role="img"
