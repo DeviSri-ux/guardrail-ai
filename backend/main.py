@@ -40,12 +40,14 @@ app = FastAPI(
     description="Real-Time LLM Prompt Injection Firewall, DLP, and Cyber Forensics Engine",
 )
 
-cors_origins_env = os.getenv("CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000")
+cors_origins_env = os.getenv("CORS_ORIGINS", "*").strip()
 cors_origins = [origin.strip() for origin in cors_origins_env.split(",") if origin.strip()]
+use_wildcard_cors = not cors_origins or "*" in cors_origins
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=cors_origins or ["*"],
+    allow_origins=[] if use_wildcard_cors else cors_origins,
+    allow_origin_regex=".*" if use_wildcard_cors else None,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -56,6 +58,8 @@ kill_switch = AutoKillSwitch(threshold=5, window_seconds=60, ban_seconds=900)
 
 
 @app.get("/health")
+@app.get("/api/health")
+@app.get("/api/v1/health")
 def health_check() -> dict:
     return {
         "status": "ok",

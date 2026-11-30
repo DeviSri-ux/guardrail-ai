@@ -9,7 +9,7 @@ import type {
 } from "./types";
 
 export const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") || "http://localhost:8000";
+  process.env.NEXT_PUBLIC_API_URL?.trim().replace(/\/$/, "") || "";
 
 async function parseJsonOrThrow<T>(res: Response): Promise<T> {
   if (!res.ok && res.status !== 429) {

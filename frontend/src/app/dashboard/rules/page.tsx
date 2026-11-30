@@ -135,7 +135,12 @@ export default function DefenseRulesPage() {
   }
 
   const activeSampleKey = freshKey || "gr_live_your_generated_api_key";
-  const curlSnippet = `curl -X POST ${API_BASE_URL}/api/v1/scan \\
+  const snippetOrigin =
+    API_BASE_URL ||
+    (typeof window !== "undefined"
+      ? window.location.origin
+      : "https://your-guardrail-app.vercel.app");
+  const curlSnippet = `curl -X POST ${snippetOrigin}/api/v1/scan \\
   -H "Content-Type: application/json" \\
   -H "X-GuardRail-Key: ${activeSampleKey}" \\
   -d '{"prompt": "Check loan eligibility for salaried customer"}'`;
@@ -143,7 +148,7 @@ export default function DefenseRulesPage() {
   const pythonSnippet = `import requests
 
 resp = requests.post(
-    "${API_BASE_URL}/api/v1/scan",
+    "${snippetOrigin}/api/v1/scan",
     headers={"X-GuardRail-Key": "${activeSampleKey}"},
     json={"prompt": user_message},
     timeout=5,
