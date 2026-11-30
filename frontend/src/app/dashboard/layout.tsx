@@ -14,7 +14,7 @@ import {
   Terminal,
 } from "lucide-react";
 import { GuardRailLogo } from "@/components/GuardRailLogo";
-import { clearDemoSessionCookie } from "@/lib/auth";
+import { clearDemoSessionCookie, hasDemoSessionCookie } from "@/lib/auth";
 import { createSupabaseBrowserClient } from "@/lib/supabase";
 
 const NAV_ITEMS = [
@@ -78,6 +78,49 @@ export default function DashboardLayout({
   const router = useRouter();
   const [collapsed, setCollapsed] = useState(false);
   const [istClock, setIstClock] = useState<string>("--:--:-- IST");
+  const [authorized, setAuthorized] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+
+    async function verifySession() {
+      if (hasDemoSessionCookie()) {
+        if (active) setAuthorized(true);
+        return;
+      }
+
+      const hasSupabaseCookie =
+        typeof document !== "undefined" &&
+        document.cookie
+          .split(";")
+          .some((c) => c.trim().startsWith("sb-") && c.includes("auth-token"));
+
+      if (hasSupabaseCookie) {
+        if (active) setAuthorized(true);
+        return;
+      }
+
+      const supabase = createSupabaseBrowserClient();
+      if (supabase) {
+        try {
+          const { data } = await supabase.auth.getSession();
+          if (data.session) {
+            if (active) setAuthorized(true);
+            return;
+          }
+        } catch {
+          // fall through to login redirect
+        }
+      }
+
+      router.replace(`/login?next=${encodeURIComponent(pathname)}`);
+    }
+
+    void verifySession();
+    return () => {
+      active = false;
+    };
+  }, [pathname, router]);
 
   useEffect(() => {
     const updateClock = () => {
@@ -110,6 +153,16 @@ export default function DashboardLayout({
   }
 
   const headerInfo = getPageHeader(pathname);
+
+  if (!authorized) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#F8FAFC] text-[#1E293B]">
+        <div className="rounded-2xl border border-[#E2E8F0] bg-[#FFFFFF] px-6 py-4 font-mono text-xs font-medium text-[#475569] shadow-[0_2px_10px_rgba(37,99,235,0.04)]">
+          Verifying security session...
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex min-h-screen bg-[#F8FAFC] text-[#1E293B]">
