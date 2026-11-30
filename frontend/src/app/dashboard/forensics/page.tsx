@@ -5,12 +5,15 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { motion } from "framer-motion";
 import {
+  ArrowLeft,
+  ArrowRight,
   Ban,
   Bot,
   Check,
   Clock,
   Copy,
   Download,
+  EyeOff,
   Fingerprint,
   Globe,
   Laptop,
@@ -22,11 +25,14 @@ import {
 import { blockIpAddress, fetchForensics, fetchRulesBundle } from "@/lib/api";
 import type { ForensicDossier } from "@/lib/types";
 
+type AuditTab = "BLOCKED" | "MASKED" | "ALLOWED";
+
 function ForensicsWorkspace() {
   const searchParams = useSearchParams();
   const requestedId = searchParams.get("id");
 
   const [events, setEvents] = useState<ForensicDossier[] | null>(null);
+  const [activeTab, setActiveTab] = useState<AuditTab>("BLOCKED");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [blockedIps, setBlockedIps] = useState<Set<string>>(new Set());
   const [copiedPatch, setCopiedPatch] = useState(false);
@@ -35,27 +41,28 @@ function ForensicsWorkspace() {
 
   useEffect(() => {
     Promise.all([fetchForensics(), fetchRulesBundle()])
-      .then(([forensicList, rulesBundle]) => {
-        setEvents(forensicList);
+      .then(([auditList, rulesBundle]) => {
+        setEvents(auditList);
         setBlockedIps(
           new Set(rulesBundle.blocked_ips.map((entry) => entry.ip_address))
         );
         if (requestedId) {
-          const match = forensicList.find(
-            (e) => e.attack_id.toLowerCase() === requestedId.toLowerCase()
+          const match = auditList.find(
+            (e) =>
+              e.attack_id.toLowerCase() === requestedId.toLowerCase() ||
+              e.event_id.toLowerCase() === requestedId.toLowerCase()
           );
           if (match) {
-            setSelectedId(match.attack_id);
-            return;
+            if (match.status === "MASKED") setActiveTab("MASKED");
+            else if (match.status === "ALLOWED") setActiveTab("ALLOWED");
+            else setActiveTab("BLOCKED");
+            setSelectedId(match.event_id);
           }
-        }
-        if (forensicList.length > 0) {
-          setSelectedId(forensicList[0].attack_id);
         }
       })
       .catch((err) =>
         setErrorMsg(
-          err instanceof Error ? err.message : "Could not load attack reports."
+          err instanceof Error ? err.message : "Could not load security audit logs."
         )
       );
   }, [requestedId]);
@@ -82,9 +89,7 @@ function ForensicsWorkspace() {
         next.add(dossier.client_ip);
         return next;
       });
-      setActionBanner(
-        `IP ${dossier.client_ip} is now blocked in Defense Rules.`
-      );
+      setActionBanner(`IP ${dossier.client_ip} is now blocked in Defense Rules.`);
       setTimeout(() => setActionBanner(null), 3500);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Could not block IP.");
@@ -93,11 +98,18 @@ function ForensicsWorkspace() {
 
   function handleExportReport(dossier: ForensicDossier) {
     const reportPayload = {
-      generated_by: "GuardRail AI Security Report",
-      attack_id: dossier.attack_id,
+      generated_by: "GuardRail AI Security Audit",
+      record_id: dossier.attack_id,
+      event_id: dossier.event_id,
+      status: dossier.status,
       time_ist: dossier.ist_timestamp,
-      danger_score: dossier.risk_score,
-      attacker_network: {
+      risk_score: dossier.risk_score,
+      decision_reason: dossier.decision_reason,
+      safety_breakdown: dossier.safety_breakdown,
+      original_prompt: dossier.prompt,
+      masked_prompt: dossier.sanitized_prompt,
+      assistant_reply: dossier.assistant_reply,
+      network: {
         ip_address: dossier.client_ip,
         location: dossier.geo_location,
         network_provider: dossier.isp,
@@ -113,11 +125,9 @@ function ForensicsWorkspace() {
         goal_category: dossier.motive_category,
         what_attacker_wanted: dossier.hacker_motive,
         why_it_happened: dossier.root_cause,
-        checks_triggered: dossier.triggered_layers,
         private_data_found: dossier.pii_types,
       },
       recommended_fix: dossier.prevention_patch,
-      blocked_message: dossier.prompt,
     };
 
     const blob = new Blob([JSON.stringify(reportPayload, null, 2)], {
@@ -126,7 +136,7 @@ function ForensicsWorkspace() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `guardrail-report-${dossier.attack_id}.json`;
+    a.download = `guardrail-audit-${dossier.attack_id}.json`;
     a.click();
     URL.revokeObjectURL(url);
   }
@@ -142,7 +152,7 @@ function ForensicsWorkspace() {
   if (events === null) {
     return (
       <div className="enterprise-card-brand font-mono text-xs text-[#475569]">
-        Loading attack reports...
+        Loading security audit logs...
       </div>
     );
   }
@@ -161,8 +171,8 @@ function ForensicsWorkspace() {
           No attacks recorded yet. Go to Live Test Lab to test your firewall.
         </h2>
         <p className="mt-1.5 max-w-md text-xs text-[#475569]">
-          Whenever someone sends a rule-breaking trick or leaks Aadhaar, PAN, or card numbers,
-          a full report with IP, time, and fix will appear right here.
+          Every Blocked attack, Masked personal ID query, and Allowed customer message will appear
+          here with plain-English reasons.
         </p>
         <Link
           href="/dashboard"
@@ -175,117 +185,125 @@ function ForensicsWorkspace() {
     );
   }
 
-  const selected =
-    events.find((e) => e.attack_id === selectedId) ?? events[0];
-  const isIpBlocked = blockedIps.has(selected.client_ip);
+  const blockedEvents = events.filter(
+    (e) => e.status === "BLOCKED" || e.status === "RATE_LIMITED"
+  );
+  const maskedEvents = events.filter((e) => e.status === "MASKED");
+  const allowedEvents = events.filter((e) => e.status === "ALLOWED");
 
-  return (
-    <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-      {/* Master List: Blocked Threat Events */}
-      <aside className="enterprise-card-warn flex max-h-72 flex-col lg:col-span-4 lg:max-h-[calc(100vh-8.5rem)]">
-        <div className="flex items-center gap-3 border-b border-[#E2E8F0] pb-4">
-          <div className="squircle-warn">
-            <Fingerprint className="h-5 w-5" strokeWidth={2.4} />
-          </div>
-          <div>
-            <h2 className="text-sm font-bold text-[#1E293B]">
-              Blocked Attacks
-            </h2>
-            <p className="text-xs text-[#475569]">
-              {events.length} real attack{events.length === 1 ? "" : "s"} caught and saved
-            </p>
-          </div>
-        </div>
+  const tabItems: {
+    id: AuditTab;
+    label: string;
+    count: number;
+    list: ForensicDossier[];
+    activeClass: string;
+    badgeClass: string;
+  }[] = [
+    {
+      id: "BLOCKED",
+      label: "Blocked Attacks",
+      count: blockedEvents.length,
+      list: blockedEvents,
+      activeClass: "bg-[#E11D48] text-[#FFFFFF] shadow-md shadow-rose-500/20",
+      badgeClass: "bg-[#FFF1F2] text-[#E11D48]",
+    },
+    {
+      id: "MASKED",
+      label: "Masked & Safe",
+      count: maskedEvents.length,
+      list: maskedEvents,
+      activeClass: "bg-[#D97706] text-[#FFFFFF] shadow-md shadow-amber-500/20",
+      badgeClass: "bg-[#FFFBEB] text-[#D97706]",
+    },
+    {
+      id: "ALLOWED",
+      label: "Allowed Traffic",
+      count: allowedEvents.length,
+      list: allowedEvents,
+      activeClass: "bg-[#059669] text-[#FFFFFF] shadow-md shadow-emerald-500/20",
+      badgeClass: "bg-[#ECFDF5] text-[#059669]",
+    },
+  ];
 
-        <div className="mt-4 flex-1 space-y-2.5 overflow-y-auto pr-1">
-          {events.map((ev) => {
-            const active = ev.attack_id === selected.attack_id;
-            return (
-              <button
-                key={ev.attack_id}
-                type="button"
-                onClick={() => setSelectedId(ev.attack_id)}
-                className={`w-full rounded-xl border p-3.5 text-left transition-colors ${
-                  active
-                    ? "border-[#2563EB] bg-[#2563EB] text-[#FFFFFF]"
-                    : "border-[#E2E8F0] bg-[#F8FAFC] text-[#1E293B] hover:border-[#2563EB]/40 hover:bg-[#EFF6FF]/40"
-                }`}
-              >
-                <div className="flex items-center justify-between">
-                  <span
-                    className={`font-mono text-xs font-bold ${
-                      active ? "text-[#FFFFFF]" : "text-[#E11D48]"
-                    }`}
-                  >
-                    #{ev.attack_id}
-                  </span>
-                  <span
-                    className={`font-mono text-[10px] ${
-                      active ? "text-[#DBEAFE]" : "text-[#475569]"
-                    }`}
-                  >
-                    Danger {ev.risk_score}/100
-                  </span>
-                </div>
-                <div className="mt-1.5 text-xs font-semibold">
-                  {ev.motive_category}
-                </div>
-                <div
-                  className={`mt-1 truncate font-mono text-[11px] ${
-                    active ? "text-[#DBEAFE]" : "text-[#475569]"
-                  }`}
-                >
-                  {ev.client_ip} · {ev.ist_time}
-                </div>
-              </button>
-            );
-          })}
-        </div>
-      </aside>
+  const currentTabConfig = tabItems.find((t) => t.id === activeTab) ?? tabItems[0];
+  const visibleRows = currentTabConfig.list;
+  const selected = selectedId
+    ? events.find((e) => e.event_id === selectedId) ?? null
+    : null;
 
-      {/* Detail Panel: Forensic Dossier Card */}
+  // CLICK-TO-OPEN DETAIL VIEW
+  if (selected) {
+    const isBlocked =
+      selected.status === "BLOCKED" || selected.status === "RATE_LIMITED";
+    const isMasked = selected.status === "MASKED";
+    const isIpBlocked = blockedIps.has(selected.client_ip);
+
+    const cardAccent = isBlocked
+      ? "enterprise-card-threat"
+      : isMasked
+        ? "enterprise-card-warn"
+        : "enterprise-card-safe";
+
+    return (
       <motion.section
-        key={selected.attack_id}
-        initial={{ opacity: 0, y: 6 }}
+        key={selected.event_id}
+        initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.2 }}
-        className="enterprise-card-threat space-y-5 lg:col-span-8"
+        className={`${cardAccent} space-y-5`}
       >
-        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#E2E8F0] pb-4">
-          <div>
-            <div className="flex flex-wrap items-center gap-2.5">
-              <span className="rounded-md bg-[#FFF1F2] px-2.5 py-1 font-mono text-xs font-bold text-[#E11D48]">
+        {/* Top Bar with Prominent Back to List Button */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E2E8F0] pb-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setSelectedId(null)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2 text-xs font-semibold text-[#1E293B] transition-colors hover:border-[#2563EB]/40 hover:bg-[#EFF6FF] hover:text-[#2563EB]"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" strokeWidth={2} />
+              Back to List
+            </button>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                className={`rounded-md px-2.5 py-1 font-mono text-xs font-bold ${
+                  isBlocked
+                    ? "bg-[#FFF1F2] text-[#E11D48]"
+                    : isMasked
+                      ? "bg-[#FFFBEB] text-[#D97706]"
+                      : "bg-[#ECFDF5] text-[#059669]"
+                }`}
+              >
                 #{selected.attack_id}
               </span>
-              <span className="font-mono text-xs font-bold text-[#1E293B]">
-                DANGER SCORE {selected.risk_score}/100
+              <span className="rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1 font-mono text-xs font-semibold text-[#1E293B]">
+                Risk {selected.risk_score}/100
               </span>
               {selected.is_bot_script && (
-                <span className="inline-flex items-center gap-1 rounded-md border border-[#D97706]/30 bg-[#FFFBEB] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#D97706]">
+                <span className="inline-flex items-center gap-1 rounded-md border border-[#D97706]/30 bg-[#FFFBEB] px-2 py-1 font-mono text-[10px] font-semibold text-[#D97706]">
                   <Bot className="h-3 w-3" strokeWidth={1.75} />
                   Automated Bot Script
                 </span>
               )}
             </div>
-            <h2 className="mt-2 font-display text-lg font-bold text-[#1E293B]">
-              Attack Report — {selected.motive_category}
-            </h2>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              disabled={isIpBlocked}
-              onClick={() => void handleBlockIp(selected)}
-              className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors ${
-                isIpBlocked
-                  ? "border border-[#E2E8F0] bg-[#F8FAFC] text-[#475569]"
-                  : "bg-[#E11D48] text-[#FFFFFF] hover:opacity-90"
-              }`}
-            >
-              <Ban className="h-3.5 w-3.5" strokeWidth={1.75} />
-              {isIpBlocked ? "IP Blocked" : "Block This IP"}
-            </button>
+            {isBlocked && (
+              <button
+                type="button"
+                disabled={isIpBlocked}
+                onClick={() => void handleBlockIp(selected)}
+                className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors ${
+                  isIpBlocked
+                    ? "border border-[#E2E8F0] bg-[#F8FAFC] text-[#475569]"
+                    : "bg-[#E11D48] text-[#FFFFFF] hover:opacity-90"
+                }`}
+              >
+                <Ban className="h-3.5 w-3.5" strokeWidth={1.75} />
+                {isIpBlocked ? "IP Blocked" : "Block This IP"}
+              </button>
+            )}
 
             <button
               type="button"
@@ -304,7 +322,82 @@ function ForensicsWorkspace() {
           </div>
         )}
 
-        {/* Timing, Network & Device Grid */}
+        {/* Plain-English Decision Reason */}
+        <div
+          className={`rounded-xl border p-4 ${
+            isBlocked
+              ? "border-[#E11D48]/25 bg-[#FFF1F2]/70"
+              : isMasked
+                ? "border-[#D97706]/25 bg-[#FFFBEB]/70"
+                : "border-[#059669]/25 bg-[#ECFDF5]/70"
+          }`}
+        >
+          <div className="flex items-center gap-2 text-xs font-bold text-[#1E293B]">
+            {isBlocked ? (
+              <ShieldAlert className="h-4 w-4 text-[#E11D48]" strokeWidth={2} />
+            ) : isMasked ? (
+              <EyeOff className="h-4 w-4 text-[#D97706]" strokeWidth={2} />
+            ) : (
+              <ShieldCheck className="h-4 w-4 text-[#059669]" strokeWidth={2} />
+            )}
+            Why This Decision Was Made ({selected.status})
+          </div>
+          <p className="mt-1.5 text-sm font-medium text-[#1E293B]">
+            {selected.decision_reason}
+          </p>
+          {selected.safety_breakdown.length > 0 && (
+            <div className="mt-3 flex flex-wrap gap-2">
+              {selected.safety_breakdown.map((step) => (
+                <span
+                  key={step}
+                  className="rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] px-2.5 py-1 font-mono text-[11px] text-[#475569]"
+                >
+                  {step}
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Original vs. Masked Prompt Comparison */}
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4">
+            <div className="text-xs font-bold text-[#1E293B]">
+              Original User Message
+            </div>
+            <pre className="mt-2 whitespace-pre-wrap break-words font-mono text-xs leading-relaxed text-[#475569]">
+              {selected.prompt}
+            </pre>
+          </div>
+
+          <div className="rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-4">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-bold text-[#1E293B]">
+                Cleaned Message Sent to AI
+              </span>
+              {selected.pii_types.length > 0 && (
+                <span className="rounded bg-[#FFFBEB] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#D97706]">
+                  Hidden: {selected.pii_types.join(", ")}
+                </span>
+              )}
+            </div>
+            <pre className="mt-2 whitespace-pre-wrap break-words font-mono text-xs leading-relaxed text-[#1E293B]">
+              {selected.sanitized_prompt}
+            </pre>
+          </div>
+        </div>
+
+        {/* Assistant Reply */}
+        <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4">
+          <div className="text-xs font-bold text-[#1E293B]">
+            Chatbot Reply Returned to User
+          </div>
+          <p className="mt-1.5 text-xs leading-relaxed text-[#475569]">
+            {selected.assistant_reply}
+          </p>
+        </div>
+
+        {/* Time, Network & Device Grid */}
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
           <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4">
             <div className="flex items-center gap-2 text-xs font-bold text-[#1E293B]">
@@ -320,7 +413,7 @@ function ForensicsWorkspace() {
               {selected.ist_time}
             </div>
             <div className="mt-2 font-mono text-[11px] text-[#475569]">
-              Stopped in {selected.latency_ms.toFixed(1)} ms
+              Scanned in {selected.latency_ms.toFixed(1)} ms
             </div>
           </div>
 
@@ -329,7 +422,7 @@ function ForensicsWorkspace() {
               <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#FFF1F2] text-[#E11D48]">
                 <Globe className="h-3.5 w-3.5" strokeWidth={1.75} />
               </span>
-              Where It Came From
+              Network &amp; Location
             </div>
             <div className="mt-2.5 font-mono text-xs font-bold text-[#1E293B]">
               {selected.client_ip}
@@ -361,83 +454,188 @@ function ForensicsWorkspace() {
           </div>
         </div>
 
-        {/* Intercepted Prompt */}
-        <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-bold text-[#1E293B]">
-              Exact Message That Was Blocked
-            </span>
-            <span className="font-mono text-[11px] font-semibold text-[#E11D48]">
-              {selected.triggered_layers.join(" · ")}
-            </span>
-          </div>
-          <pre className="mt-2 whitespace-pre-wrap break-words font-mono text-xs leading-relaxed text-[#1E293B]">
-            {selected.prompt}
-          </pre>
-        </div>
-
-        {/* Plain-English Motive & Root Cause */}
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <div className="rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-4">
-            <div className="flex items-center gap-2 text-xs font-bold text-[#1E293B]">
-              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#FFF1F2] text-[#E11D48]">
-                <ShieldAlert className="h-3.5 w-3.5" strokeWidth={1.75} />
-              </span>
-              What Did the Attacker Want?
-            </div>
-            <p className="mt-2.5 text-xs leading-relaxed text-[#475569]">
-              {selected.hacker_motive}
-            </p>
-          </div>
-
-          <div className="rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-4">
-            <div className="flex items-center gap-2 text-xs font-bold text-[#1E293B]">
-              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#FFFBEB] text-[#D97706]">
-                <Wrench className="h-3.5 w-3.5" strokeWidth={1.75} />
-              </span>
-              Why Did This Happen?
-            </div>
-            <p className="mt-2.5 text-xs leading-relaxed text-[#475569]">
-              {selected.root_cause}
-            </p>
-          </div>
-        </div>
-
-        {/* Actionable Prevention Fix */}
-        <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <div className="text-xs font-bold text-[#1E293B]">
-                How to Fix Permanently — Copy-Paste Chatbot Safety Rule
+        {/* Prevention Fix & Root Cause (for Blocked Attacks) */}
+        {isBlocked && (
+          <>
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <div className="rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-4">
+                <div className="flex items-center gap-2 text-xs font-bold text-[#1E293B]">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#FFF1F2] text-[#E11D48]">
+                    <ShieldAlert className="h-3.5 w-3.5" strokeWidth={1.75} />
+                  </span>
+                  What Did the Attacker Want?
+                </div>
+                <p className="mt-2.5 text-xs leading-relaxed text-[#475569]">
+                  {selected.hacker_motive}
+                </p>
               </div>
-              <div className="text-[11px] text-[#475569]">
-                Add this rule block to your chatbot&apos;s system instructions to prevent this trick
+
+              <div className="rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-4">
+                <div className="flex items-center gap-2 text-xs font-bold text-[#1E293B]">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#FFFBEB] text-[#D97706]">
+                    <Wrench className="h-3.5 w-3.5" strokeWidth={1.75} />
+                  </span>
+                  Why Did This Happen?
+                </div>
+                <p className="mt-2.5 text-xs leading-relaxed text-[#475569]">
+                  {selected.root_cause}
+                </p>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => void handleCopyPatch(selected.prevention_patch)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#2563EB] px-3 py-1.5 text-xs font-semibold text-[#FFFFFF] transition-colors hover:bg-[#1D4ED8]"
-            >
-              {copiedPatch ? (
-                <>
-                  <Check className="h-3.5 w-3.5" strokeWidth={1.75} />
-                  Copied Fix
-                </>
-              ) : (
-                <>
-                  <Copy className="h-3.5 w-3.5" strokeWidth={1.75} />
-                  Copy Fix
-                </>
-              )}
-            </button>
-          </div>
 
-          <pre className="mt-3 overflow-x-auto rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-3.5 font-mono text-xs leading-relaxed text-[#1E293B]">
-            {selected.prevention_patch}
-          </pre>
-        </div>
+            <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="text-xs font-bold text-[#1E293B]">
+                    How to Fix Permanently — Copy-Paste Chatbot Safety Rule
+                  </div>
+                  <div className="text-[11px] text-[#475569]">
+                    Add this rule block to your chatbot&apos;s system instructions
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void handleCopyPatch(selected.prevention_patch)}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#2563EB] px-3 py-1.5 text-xs font-semibold text-[#FFFFFF] transition-colors hover:bg-[#1D4ED8]"
+                >
+                  {copiedPatch ? (
+                    <>
+                      <Check className="h-3.5 w-3.5" strokeWidth={1.75} />
+                      Copied Fix
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3.5 w-3.5" strokeWidth={1.75} />
+                      Copy Fix
+                    </>
+                  )}
+                </button>
+              </div>
+
+              <pre className="mt-3 max-w-full overflow-x-auto rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-3.5 font-mono text-xs leading-relaxed text-[#1E293B]">
+                {selected.prevention_patch}
+              </pre>
+            </div>
+          </>
+        )}
       </motion.section>
+    );
+  }
+
+  // CLEAN TABBED SUMMARY LIST VIEW
+  return (
+    <div className="space-y-5">
+      {/* Header + Segmented Tabs */}
+      <section className="enterprise-card-brand">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E2E8F0] pb-4">
+          <div className="flex items-center gap-3">
+            <div className="squircle-warn">
+              <Fingerprint className="h-5 w-5" strokeWidth={2.4} />
+            </div>
+            <div>
+              <h2 className="text-sm font-bold text-[#1E293B]">
+                Security Audit &amp; Attack Forensics
+              </h2>
+              <p className="text-xs text-[#475569]">
+                Pick a category tab below, then click any row to inspect full details
+              </p>
+            </div>
+          </div>
+
+          {/* Top Segmented Tabs */}
+          <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-1.5">
+            {tabItems.map((tab) => {
+              const isActive = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold transition-all ${
+                    isActive
+                      ? tab.activeClass
+                      : "text-[#475569] hover:bg-[#FFFFFF] hover:text-[#1E293B]"
+                  }`}
+                >
+                  <span>{tab.label}</span>
+                  <span
+                    className={`rounded-md px-1.5 py-0.5 font-mono text-[10px] font-bold ${
+                      isActive ? "bg-white/20 text-white" : tab.badgeClass
+                    }`}
+                  >
+                    {tab.count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Clean Summary Rows */}
+        <div className="mt-5 space-y-2.5">
+          {visibleRows.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-[#E2E8F0] bg-[#F8FAFC] px-4 py-10 text-center text-xs text-[#475569]">
+              No events in <strong>{currentTabConfig.label}</strong> yet. Send matching messages in{" "}
+              <Link href="/dashboard" className="font-semibold text-[#2563EB] hover:underline">
+                Live Test Lab
+              </Link>{" "}
+              to see them logged here.
+            </div>
+          ) : (
+            visibleRows.map((row) => {
+              const rowBlocked =
+                row.status === "BLOCKED" || row.status === "RATE_LIMITED";
+              const rowMasked = row.status === "MASKED";
+              return (
+                <button
+                  key={row.event_id}
+                  type="button"
+                  onClick={() => setSelectedId(row.event_id)}
+                  className="group flex w-full flex-col justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 text-left transition-all hover:border-[#2563EB]/40 hover:bg-[#FFFFFF] hover:shadow-xs sm:flex-row sm:items-center"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={`rounded-md px-2 py-0.5 font-mono text-xs font-bold ${
+                          rowBlocked
+                            ? "bg-[#FFF1F2] text-[#E11D48]"
+                            : rowMasked
+                              ? "bg-[#FFFBEB] text-[#D97706]"
+                              : "bg-[#ECFDF5] text-[#059669]"
+                        }`}
+                      >
+                        #{row.attack_id}
+                      </span>
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 font-mono text-[10px] font-semibold ${
+                          rowBlocked
+                            ? "bg-[#FFF1F2] text-[#E11D48]"
+                            : rowMasked
+                              ? "bg-[#FFFBEB] text-[#D97706]"
+                              : "bg-[#ECFDF5] text-[#059669]"
+                        }`}
+                      >
+                        Risk {row.risk_score}/100
+                      </span>
+                      <span className="font-mono text-[11px] text-[#475569]">
+                        {row.ist_timestamp}
+                      </span>
+                    </div>
+                    <p className="mt-1.5 truncate font-mono text-xs font-medium text-[#1E293B]">
+                      {row.prompt}
+                    </p>
+                  </div>
+
+                  <div className="flex shrink-0 items-center gap-1.5 text-xs font-semibold text-[#2563EB] group-hover:translate-x-0.5 transition-transform">
+                    <span>View Details</span>
+                    <ArrowRight className="h-3.5 w-3.5" strokeWidth={2} />
+                  </div>
+                </button>
+              );
+            })
+          )}
+        </div>
+      </section>
     </div>
   );
 }
@@ -447,7 +645,7 @@ export default function ForensicsPage() {
     <Suspense
       fallback={
         <div className="enterprise-card-brand font-mono text-xs text-[#475569]">
-          Loading Attack Forensics...
+          Loading Security Audit...
         </div>
       }
     >

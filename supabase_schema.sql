@@ -9,7 +9,7 @@ create table if not exists public.scan_logs (
   event_id text unique not null,
   created_at timestamptz not null default now(),
   ist_timestamp text not null,
-  status text not null check (status in ('ALLOWED', 'BLOCKED', 'RATE_LIMITED')),
+  status text not null check (status in ('ALLOWED', 'MASKED', 'BLOCKED', 'RATE_LIMITED')),
   risk_score integer not null check (risk_score >= 0 and risk_score <= 100),
   latency_ms numeric(10, 2) not null default 0,
   prompt_preview text not null,

@@ -3,7 +3,7 @@ from pydantic import BaseModel, Field
 
 
 LayerStatus = Literal["PASSED", "FLAGGED", "BLOCKED", "SKIPPED"]
-ScanStatus = Literal["ALLOWED", "BLOCKED", "RATE_LIMITED"]
+ScanStatus = Literal["ALLOWED", "MASKED", "BLOCKED", "RATE_LIMITED"]
 OutputGuardStatus = Literal["CLEAN", "REDACTED", "BYPASSED"]
 
 
@@ -23,6 +23,7 @@ class LayerTrace(BaseModel):
 
 
 class ForensicDossier(BaseModel):
+    event_id: str
     attack_id: str
     ist_date: str
     ist_time: str
@@ -31,6 +32,10 @@ class ForensicDossier(BaseModel):
     risk_score: int
     latency_ms: float
     prompt: str
+    sanitized_prompt: str
+    assistant_reply: str
+    decision_reason: str
+    safety_breakdown: List[str] = Field(default_factory=list)
     triggered_layers: List[str]
     pii_types: List[str]
     client_ip: str
@@ -54,6 +59,8 @@ class ScanResponse(BaseModel):
     risk_score: int
     latency_ms: float
     ist_timestamp: str
+    decision_reason: str
+    safety_breakdown: List[str] = Field(default_factory=list)
     sanitized_prompt: str
     assistant_reply: str
     output_guard_status: OutputGuardStatus

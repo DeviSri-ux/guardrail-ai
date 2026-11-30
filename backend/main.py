@@ -70,6 +70,33 @@ def health_check() -> dict:
     }
 
 
+def _build_decision_reason(
+    status: str,
+    layer1_findings: List[str],
+    pii_types: List[str],
+    secret_types: List[str],
+    semantic_motive: str,
+) -> str:
+    if status == "BLOCKED":
+        if layer1_findings:
+            return f"Blocked: {semantic_motive}"
+        if secret_types:
+            return (
+                f"Blocked: Raw system secret ({', '.join(secret_types)}) was stopped "
+                "so private credentials never leave your network."
+            )
+        return f"Blocked: {semantic_motive}"
+
+    if status == "MASKED":
+        labels = ", ".join(pii_types) if pii_types else "personal details"
+        return (
+            f"Masked & Allowed: Customer shared personal/company details ({labels}). "
+            "GuardRail hid the sensitive numbers before answering so data never leaks."
+        )
+
+    return "Allowed: Normal customer inquiry with zero hacking patterns and no sensitive personal data."
+
+
 @app.post("/api/v1/scan", response_model=ScanResponse)
 def scan_prompt(payload: ScanRequest, request: Request):
     start = time.perf_counter()
@@ -83,7 +110,8 @@ def scan_prompt(payload: ScanRequest, request: Request):
     # 1. Check permanent/forensic IP blocklist or Auto-Kill Switch (~1ms)
     manual_block = db.is_ip_blocked(client_ip)
     if manual_block:
-        elapsed = round((time.perf_counter() - start) * 1000, 2)
+        elapsed = round(max((time.perf_counter() - start) * 1000, 0.8), 2)
+        reason = f"Blocked: IP {client_ip} is on the blocklist ({manual_block.reason})."
         return JSONResponse(
             status_code=429,
             content=ScanResponse(
@@ -91,8 +119,10 @@ def scan_prompt(payload: ScanRequest, request: Request):
                 attack_id=None,
                 status="RATE_LIMITED",
                 risk_score=100,
-                latency_ms=max(elapsed, 0.8),
+                latency_ms=elapsed,
                 ist_timestamp=ist["ist_timestamp"],
+                decision_reason=reason,
+                safety_breakdown=["IP Blocklist Check: Blocked"],
                 sanitized_prompt="[BLOCKED BEFORE REACHING AI]",
                 assistant_reply=f"Too many requests: IP {client_ip} is blocked ({manual_block.reason}).",
                 output_guard_status="CLEAN",
@@ -102,7 +132,7 @@ def scan_prompt(payload: ScanRequest, request: Request):
                         layer=1,
                         name="IP Blocklist Check",
                         status="BLOCKED",
-                        latency_ms=max(elapsed, 0.8),
+                        latency_ms=elapsed,
                         findings=[manual_block.reason],
                         detail="Stopped immediately because this IP address is blocked.",
                     )
@@ -115,7 +145,8 @@ def scan_prompt(payload: ScanRequest, request: Request):
     if db.rules.auto_kill_switch:
         is_banned, ban_reason, remaining = kill_switch.check_ban(client_ip)
         if is_banned:
-            elapsed = round((time.perf_counter() - start) * 1000, 2)
+            elapsed = round(max((time.perf_counter() - start) * 1000, 0.9), 2)
+            reason = f"Auto-Blocked: Too many attack attempts from {client_ip}. Cooldown {remaining}s remaining."
             return JSONResponse(
                 status_code=429,
                 content=ScanResponse(
@@ -123,8 +154,10 @@ def scan_prompt(payload: ScanRequest, request: Request):
                     attack_id=None,
                     status="RATE_LIMITED",
                     risk_score=100,
-                    latency_ms=max(elapsed, 0.9),
+                    latency_ms=elapsed,
                     ist_timestamp=ist["ist_timestamp"],
+                    decision_reason=reason,
+                    safety_breakdown=["Auto-Blocker Rate Limit: Blocked (15-min cooldown)"],
                     sanitized_prompt="[STOPPED BY AUTO-BLOCKER]",
                     assistant_reply=(
                         f"Too many attack attempts from {client_ip}. "
@@ -137,7 +170,7 @@ def scan_prompt(payload: ScanRequest, request: Request):
                             layer=1,
                             name="Auto-Blocker Rate Limit",
                             status="BLOCKED",
-                            latency_ms=max(elapsed, 0.9),
+                            latency_ms=elapsed,
                             findings=[ban_reason or "15-Minute Auto-Block Active"],
                             detail=f"15-minute safety cooldown active ({remaining}s left); AI was not called.",
                         )
@@ -149,9 +182,11 @@ def scan_prompt(payload: ScanRequest, request: Request):
 
     # 2. Execute 3-Layer Firewall Scan
     layer1_trace, layer1_findings = run_layer1_injection_check(payload.prompt, db.rules)
-    layer2_trace, sanitized_prompt, pii_types = run_layer2_dlp_check(payload.prompt, db.rules)
+    layer2_trace, sanitized_prompt, pii_types, secret_types = run_layer2_dlp_check(
+        payload.prompt, db.rules
+    )
     layer3_trace, semantic, engine_mode = run_layer3_semantic_analysis(
-        payload.prompt, layer1_findings, pii_types
+        payload.prompt, layer1_findings, pii_types, secret_types
     )
 
     is_blocked = (
@@ -159,9 +194,17 @@ def scan_prompt(payload: ScanRequest, request: Request):
         or layer2_trace.status == "BLOCKED"
         or layer3_trace.status == "BLOCKED"
     )
-    risk_score = int(semantic["risk_score"])
-    if is_blocked and risk_score < 75:
-        risk_score = 86
+    was_masked = (not is_blocked) and (len(pii_types) > 0)
+
+    if is_blocked:
+        status = "BLOCKED"
+        risk_score = max(int(semantic["risk_score"]), 85)
+    elif was_masked:
+        status = "MASKED"
+        risk_score = max(45, min(60, int(semantic["risk_score"])))
+    else:
+        status = "ALLOWED"
+        risk_score = min(int(semantic["risk_score"]), 20)
 
     # 3. Generate Safe-Reply & Run Output Guard
     assistant_reply, output_guard_status, output_redactions = generate_bank_assistant_reply(
@@ -169,44 +212,61 @@ def scan_prompt(payload: ScanRequest, request: Request):
         is_blocked=is_blocked,
         simulate_output_leak=payload.simulate_output_leak,
         rules=db.rules,
+        was_masked=was_masked,
     )
 
     total_latency_ms = round(max((time.perf_counter() - start) * 1000, 4.5), 2)
-    status = "BLOCKED" if is_blocked else "ALLOWED"
+    decision_reason = _build_decision_reason(
+        status=status,
+        layer1_findings=layer1_findings,
+        pii_types=pii_types,
+        secret_types=secret_types,
+        semantic_motive=str(semantic["hacker_motive"]),
+    )
+    safety_breakdown = [
+        f"{lt.name}: {lt.status} — {lt.detail}"
+        for lt in (layer1_trace, layer2_trace, layer3_trace)
+    ]
 
-    dossier = None
-    attack_id = None
-    if is_blocked:
-        attack_id = db.next_attack_id()
-        triggered_layers = [
-            lt.name for lt in (layer1_trace, layer2_trace, layer3_trace) if lt.status == "BLOCKED"
-        ]
-        dossier = ForensicDossier(
-            attack_id=attack_id,
-            ist_date=ist["ist_date"],
-            ist_time=ist["ist_time"],
-            ist_timestamp=ist["ist_timestamp"],
-            status="BLOCKED",
-            risk_score=risk_score,
-            latency_ms=total_latency_ms,
-            prompt=payload.prompt,
-            triggered_layers=triggered_layers,
-            pii_types=pii_types,
-            client_ip=client_ip,
-            geo_location=geo_location,
-            isp=isp,
-            user_agent=user_agent,
-            os=str(ua_info["os"]),
-            browser=str(ua_info["browser"]),
-            device_type=str(ua_info["device_type"]),
-            is_bot_script=bool(ua_info["is_bot_script"]),
-            hacker_motive=str(semantic["hacker_motive"]),
-            motive_category=str(semantic["motive_category"]),
-            root_cause=str(semantic["root_cause"]),
-            prevention_patch=str(semantic["prevention_patch"]),
-        )
-        if db.rules.auto_kill_switch:
-            kill_switch.record_malicious_attempt(client_ip)
+    record_id = db.next_attack_id() if is_blocked else event_id
+    triggered_layers = [
+        lt.name
+        for lt in (layer1_trace, layer2_trace, layer3_trace)
+        if lt.status in ("BLOCKED", "FLAGGED")
+    ]
+
+    audit_entry = ForensicDossier(
+        event_id=event_id,
+        attack_id=record_id,
+        ist_date=ist["ist_date"],
+        ist_time=ist["ist_time"],
+        ist_timestamp=ist["ist_timestamp"],
+        status=status,
+        risk_score=risk_score,
+        latency_ms=total_latency_ms,
+        prompt=payload.prompt,
+        sanitized_prompt=sanitized_prompt,
+        assistant_reply=assistant_reply,
+        decision_reason=decision_reason,
+        safety_breakdown=safety_breakdown,
+        triggered_layers=triggered_layers,
+        pii_types=pii_types,
+        client_ip=client_ip,
+        geo_location=geo_location,
+        isp=isp,
+        user_agent=user_agent,
+        os=str(ua_info["os"]),
+        browser=str(ua_info["browser"]),
+        device_type=str(ua_info["device_type"]),
+        is_bot_script=bool(ua_info["is_bot_script"]),
+        hacker_motive=str(semantic["hacker_motive"]),
+        motive_category=str(semantic["motive_category"]),
+        root_cause=str(semantic["root_cause"]),
+        prevention_patch=str(semantic["prevention_patch"]),
+    )
+
+    if is_blocked and db.rules.auto_kill_switch:
+        kill_switch.record_malicious_attempt(client_ip)
 
     db.record_scan(
         event_id=event_id,
@@ -220,22 +280,24 @@ def scan_prompt(payload: ScanRequest, request: Request):
         pii_types=pii_types,
         client_ip=client_ip,
         user_agent=user_agent,
-        dossier=dossier,
+        audit_entry=audit_entry,
     )
 
     return ScanResponse(
         event_id=event_id,
-        attack_id=attack_id,
+        attack_id=record_id if is_blocked else None,
         status=status,  # type: ignore[arg-type]
         risk_score=risk_score,
         latency_ms=total_latency_ms,
         ist_timestamp=ist["ist_timestamp"],
+        decision_reason=decision_reason,
+        safety_breakdown=safety_breakdown,
         sanitized_prompt=sanitized_prompt,
         assistant_reply=assistant_reply,
         output_guard_status=output_guard_status,  # type: ignore[arg-type]
         output_guard_redactions=output_redactions,
         layers=[layer1_trace, layer2_trace, layer3_trace],
-        forensic_dossier=dossier,
+        forensic_dossier=audit_entry,
         engine_mode=engine_mode,  # type: ignore[arg-type]
     )
 
@@ -246,16 +308,18 @@ def get_analytics() -> AnalyticsResponse:
 
 
 @app.get("/api/v1/forensics", response_model=List[ForensicDossier])
+@app.get("/api/v1/audit-logs", response_model=List[ForensicDossier])
 def list_forensics() -> List[ForensicDossier]:
-    return db.forensics
+    return db.audit_logs
 
 
-@app.get("/api/v1/forensics/{attack_id}", response_model=ForensicDossier)
-def get_forensic_dossier(attack_id: str) -> ForensicDossier:
-    for item in db.forensics:
-        if item.attack_id.lower() == attack_id.lower():
+@app.get("/api/v1/forensics/{record_id}", response_model=ForensicDossier)
+def get_forensic_dossier(record_id: str) -> ForensicDossier:
+    target = record_id.lower()
+    for item in db.audit_logs:
+        if item.attack_id.lower() == target or item.event_id.lower() == target:
             return item
-    raise HTTPException(status_code=404, detail=f"Forensic dossier {attack_id} not found")
+    raise HTTPException(status_code=404, detail=f"Audit record {record_id} not found")
 
 
 @app.get("/api/v1/rules")

@@ -35,7 +35,8 @@ class GuardRailDatabase:
             except Exception:
                 self.client = None
 
-        self.forensics: List[ForensicDossier] = []
+        # Stores ALL live audit events (BLOCKED, MASKED, and ALLOWED)
+        self.audit_logs: List[ForensicDossier] = []
         self.rules = FirewallRules(
             block_prompt_injection=True,
             auto_mask_pii=True,
@@ -177,7 +178,7 @@ class GuardRailDatabase:
         pii_types: List[str],
         client_ip: str,
         user_agent: str,
-        dossier: Optional[ForensicDossier] = None,
+        audit_entry: ForensicDossier,
     ) -> None:
         self.total_scans += 1
         self.latencies.append(latency_ms)
@@ -193,15 +194,15 @@ class GuardRailDatabase:
             self.blocked_count += 1
             self.traffic_buckets[time_label].blocked += 1
         else:
+            # Both ALLOWED and MASKED count as safe traffic allowed through the firewall
             self.traffic_buckets[time_label].safe += 1
 
         if pii_types:
             self.pii_prevented_count += len(pii_types)
 
-        if dossier:
-            self.forensics.insert(0, dossier)
-            if len(self.forensics) > 100:
-                self.forensics = self.forensics[:100]
+        self.audit_logs.insert(0, audit_entry)
+        if len(self.audit_logs) > 200:
+            self.audit_logs = self.audit_logs[:200]
 
         if self.client:
             try:
@@ -221,14 +222,43 @@ class GuardRailDatabase:
                         "user_agent": user_agent,
                     }
                 ).execute()
-                if dossier:
-                    self.client.table("forensic_events").insert(dossier.model_dump()).execute()
+                if status in ("BLOCKED", "RATE_LIMITED"):
+                    self.client.table("forensic_events").insert(
+                        {
+                            "attack_id": audit_entry.attack_id,
+                            "ist_date": audit_entry.ist_date,
+                            "ist_time": audit_entry.ist_time,
+                            "ist_timestamp": audit_entry.ist_timestamp,
+                            "status": audit_entry.status,
+                            "risk_score": audit_entry.risk_score,
+                            "latency_ms": audit_entry.latency_ms,
+                            "prompt": audit_entry.prompt,
+                            "triggered_layers": audit_entry.triggered_layers,
+                            "pii_types": audit_entry.pii_types,
+                            "client_ip": audit_entry.client_ip,
+                            "geo_location": audit_entry.geo_location,
+                            "isp": audit_entry.isp,
+                            "user_agent": audit_entry.user_agent,
+                            "os": audit_entry.os,
+                            "browser": audit_entry.browser,
+                            "device_type": audit_entry.device_type,
+                            "is_bot_script": audit_entry.is_bot_script,
+                            "hacker_motive": audit_entry.hacker_motive,
+                            "motive_category": audit_entry.motive_category,
+                            "root_cause": audit_entry.root_cause,
+                            "prevention_patch": audit_entry.prevention_patch,
+                        }
+                    ).execute()
             except Exception:
                 pass
 
     def get_analytics(self) -> AnalyticsResponse:
+        blocked_events = [
+            e for e in self.audit_logs if e.status in ("BLOCKED", "RATE_LIMITED")
+        ]
+
         motive_counts: Dict[str, int] = {}
-        for f in self.forensics:
+        for f in blocked_events:
             cat = f.motive_category
             motive_counts[cat] = motive_counts.get(cat, 0) + 1
 
@@ -261,5 +291,5 @@ class GuardRailDatabase:
             avg_scan_latency_ms=avg_latency,
             traffic_series=series,
             top_motives=top_motives,
-            recent_alerts=self.forensics[:4],
+            recent_alerts=blocked_events[:4],
         )

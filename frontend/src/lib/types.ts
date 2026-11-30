@@ -1,5 +1,5 @@
 export type LayerStatus = "PASSED" | "FLAGGED" | "BLOCKED" | "SKIPPED";
-export type ScanStatus = "ALLOWED" | "BLOCKED" | "RATE_LIMITED";
+export type ScanStatus = "ALLOWED" | "MASKED" | "BLOCKED" | "RATE_LIMITED";
 export type OutputGuardStatus = "CLEAN" | "REDACTED" | "BYPASSED";
 
 export interface LayerTrace {
@@ -12,6 +12,7 @@ export interface LayerTrace {
 }
 
 export interface ForensicDossier {
+  event_id: string;
   attack_id: string;
   ist_date: string;
   ist_time: string;
@@ -20,6 +21,10 @@ export interface ForensicDossier {
   risk_score: number;
   latency_ms: number;
   prompt: string;
+  sanitized_prompt: string;
+  assistant_reply: string;
+  decision_reason: string;
+  safety_breakdown: string[];
   triggered_layers: string[];
   pii_types: string[];
   client_ip: string;
@@ -43,6 +48,8 @@ export interface ScanResponse {
   risk_score: number;
   latency_ms: number;
   ist_timestamp: string;
+  decision_reason: string;
+  safety_breakdown: string[];
   sanitized_prompt: string;
   assistant_reply: string;
   output_guard_status: OutputGuardStatus;
